@@ -1,4 +1,4 @@
-# 🏢 Omnioffice Platform - Self-Hosted Google Workspace Alternative
+# 🏢 Omnioffice Platform - Self-Hosted Workspace setup
 
 [![Docker](https://img.shields.io/badge/Docker-Compose-blue)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -137,24 +137,6 @@ omnioffice/
 | `docker-compose.yml` | Container definitions | ✅ Yes (or use setup.sh) |
 | `Caddyfile` | Reverse proxy routing | ✅ Yes (or use setup.sh) |
 | `nginx/nextcloud.conf` | Nextcloud web server | ❌ No changes needed |
-
----
-
-## 💰 Cost Savings
-
-### 3-Year Cost Comparison (30 Users)
-
-| Solution | Total Cost | Savings |
-|----------|-----------|---------|
-| **Google Workspace** | $12,960 | - |
-| **Omnioffice (Dedicated Server)** | $2,152 | **💰 $10,808** |
-| **Omnioffice (Cloud VPS)** | $5,860 | **💰 $7,100** |
-
-**Break-even point**: 8 months
-
-**Monthly Server Cost**: $57-80 (Hetzner/OVH) vs $360 (Google Workspace)
-
-See [Cost & Scaling Guide](omnioffice-cost-scaling-guide.md) for detailed analysis.
 
 ---
 
