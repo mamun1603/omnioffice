@@ -1,0 +1,72 @@
+# Omnioffice Caddyfile Configuration
+# Replace yourdomain.com with your actual domain
+
+# Nextcloud - File Storage
+files.yourdomain.com {
+    reverse_proxy nextcloud_web:80 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+    
+    # Security headers
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "no-referrer"
+    }
+    
+    # Client body size for large file uploads
+    request_body {
+        max_size 10GB
+    }
+}
+
+# Rocket.Chat - Team Messaging
+chat.yourdomain.com {
+    reverse_proxy rocketchat:3000 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+        
+        # WebSocket support
+        transport http {
+            versions h2c 1.1
+        }
+    }
+    
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+    }
+}
+
+# Jitsi Meet - Video Conferencing
+meet.yourdomain.com {
+    reverse_proxy jitsi_web:80 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+    
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    }
+}
+
+# LDAP Admin Interface (Optional - can be removed in production)
+ldap.yourdomain.com {
+    reverse_proxy phpldapadmin:80 {
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Real-IP {remote_host}
+    }
+    
+    # Basic authentication for additional security
+    basicauth {
+        admin $2a$14$yourhashhere
+    }
+    
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Frame-Options "SAMEORIGIN"
+    }
+}

@@ -1,0 +1,320 @@
+version: '3.8'
+
+networks:
+  omnioffice_net:
+    driver: bridge
+
+volumes:
+  # LDAP
+  ldap_data:
+  ldap_config:
+  
+  # Nextcloud
+  nextcloud_data:
+  nextcloud_db_data:
+  nextcloud_redis_data:
+  nextcloud_config:
+  
+  # Rocket.Chat
+  rocketchat_uploads:
+  rocketchat_db_data:
+  
+  # Jitsi
+  jitsi_web_config:
+  jitsi_transcripts:
+  jitsi_prosody_config:
+  jitsi_prosody_plugins:
+  jitsi_jicofo_config:
+  jitsi_jvb_config:
+  
+  # Caddy
+  caddy_data:
+  caddy_config:
+
+services:
+  # ============================================
+  # 1. IDENTITY MANAGEMENT - OpenLDAP
+  # ============================================
+  openldap:
+    image: osixia/openldap:latest
+    container_name: omnioffice_ldap
+    environment:
+      - LDAP_ORGANISATION=Omnioffice
+      - LDAP_DOMAIN=omnioffice.local
+      - LDAP_ADMIN_PASSWORD=ChangeMeAdminPassword123!
+      - LDAP_CONFIG_PASSWORD=ChangeMeConfigPassword123!
+      - LDAP_RFC2307BIS_SCHEMA=true
+      - LDAP_REMOVE_CONFIG_AFTER_SETUP=true
+      - LDAP_TLS_VERIFY_CLIENT=never
+    volumes:
+      - ldap_data:/var/lib/ldap
+      - ldap_config:/etc/ldap/slapd.d
+    networks:
+      - omnioffice_net
+    restart: unless-stopped
+    ports:
+      - "389:389"
+      - "636:636"
+
+  phpldapadmin:
+    image: osixia/phpldapadmin:latest
+    container_name: omnioffice_ldapadmin
+    environment:
+      - PHPLDAPADMIN_LDAP_HOSTS=openldap
+      - PHPLDAPADMIN_HTTPS=false
+    networks:
+      - omnioffice_net
+    depends_on:
+      - openldap
+    restart: unless-stopped
+
+  # ============================================
+  # 2. FILE STORAGE - Nextcloud
+  # ============================================
+  nextcloud_db:
+    image: mariadb:10.11
+    container_name: omnioffice_nextcloud_db
+    command: --transaction-isolation=READ-COMMITTED --log-bin=binlog --binlog-format=ROW
+    environment:
+      - MYSQL_ROOT_PASSWORD=ChangeMeRootPassword123!
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=ChangeMeNextcloudDBPassword123!
+    volumes:
+      - nextcloud_db_data:/var/lib/mysql
+    networks:
+      - omnioffice_net
+    restart: unless-stopped
+
+  nextcloud_redis:
+    image: redis:alpine
+    container_name: omnioffice_nextcloud_redis
+    command: redis-server --requirepass ChangeMeRedisPassword123!
+    volumes:
+      - nextcloud_redis_data:/data
+    networks:
+      - omnioffice_net
+    restart: unless-stopped
+
+  nextcloud_app:
+    image: nextcloud:fpm-alpine
+    container_name: omnioffice_nextcloud_app
+    environment:
+      - MYSQL_HOST=nextcloud_db
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=ChangeMeNextcloudDBPassword123!
+      - REDIS_HOST=nextcloud_redis
+      - REDIS_HOST_PASSWORD=ChangeMeRedisPassword123!
+      - NEXTCLOUD_TRUSTED_DOMAINS=files.yourdomain.com localhost
+      - TRUSTED_PROXIES=caddy
+      - OVERWRITEPROTOCOL=https
+      - OVERWRITEHOST=files.yourdomain.com
+    volumes:
+      - nextcloud_data:/var/www/html
+      - nextcloud_config:/var/www/html/config
+    networks:
+      - omnioffice_net
+    depends_on:
+      - nextcloud_db
+      - nextcloud_redis
+      - openldap
+    restart: unless-stopped
+
+  nextcloud_web:
+    image: nginx:alpine
+    container_name: omnioffice_nextcloud_web
+    volumes:
+      - nextcloud_data:/var/www/html:ro
+      - ./nginx/nextcloud.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - omnioffice_net
+    depends_on:
+      - nextcloud_app
+    restart: unless-stopped
+
+  # ============================================
+  # 3. TEAM MESSAGING - Rocket.Chat
+  # ============================================
+  rocketchat_db:
+    image: mongo:6
+    container_name: omnioffice_rocketchat_db
+    command: mongod --oplogSize 128 --replSet rs0
+    volumes:
+      - rocketchat_db_data:/data/db
+    networks:
+      - omnioffice_net
+    restart: unless-stopped
+
+  rocketchat_db_init:
+    image: mongo:6
+    container_name: omnioffice_rocketchat_db_init
+    command: >
+      bash -c "
+        mongosh rocketchat_db:27017/rocketchat --eval \"
+          rs.initiate({
+            _id: 'rs0',
+            members: [ { _id: 0, host: 'rocketchat_db:27017' } ]
+          })
+        \"
+      "
+    depends_on:
+      - rocketchat_db
+    networks:
+      - omnioffice_net
+
+  rocketchat:
+    image: rocket.chat:latest
+    container_name: omnioffice_rocketchat
+    command: >
+      bash -c "
+        for i in {1..30}; do
+          node main.js &&
+          s=$$? && break || s=$$?;
+          echo \"Tried $$i times. Waiting 5 secs...\";
+          sleep 5;
+        done; (exit $$s)
+      "
+    environment:
+      - MONGO_URL=mongodb://rocketchat_db:27017/rocketchat?replicaSet=rs0
+      - MONGO_OPLOG_URL=mongodb://rocketchat_db:27017/local?replicaSet=rs0
+      - ROOT_URL=https://chat.yourdomain.com
+      - PORT=3000
+      - DEPLOY_METHOD=docker
+      - OVERWRITE_SETTING_Show_Setup_Wizard=completed
+    volumes:
+      - rocketchat_uploads:/app/uploads
+    networks:
+      - omnioffice_net
+    depends_on:
+      - rocketchat_db
+      - openldap
+    restart: unless-stopped
+
+  # ============================================
+  # 4. VIDEO CONFERENCING - Jitsi Meet
+  # ============================================
+  jitsi_web:
+    image: jitsi/web:latest
+    container_name: omnioffice_jitsi_web
+    environment:
+      - ENABLE_AUTH=1
+      - ENABLE_GUESTS=1
+      - AUTH_TYPE=internal
+      - ENABLE_LETSENCRYPT=0
+      - DISABLE_HTTPS=1
+      - JICOFO_AUTH_USER=focus
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_BOSH_URL_BASE=http://jitsi_prosody:5280
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - TZ=UTC
+      - PUBLIC_URL=https://meet.yourdomain.com
+    volumes:
+      - jitsi_web_config:/config
+      - jitsi_transcripts:/usr/share/jitsi-meet/transcripts
+    networks:
+      - omnioffice_net
+    depends_on:
+      - jitsi_prosody
+    restart: unless-stopped
+
+  jitsi_prosody:
+    image: jitsi/prosody:latest
+    container_name: omnioffice_jitsi_prosody
+    environment:
+      - AUTH_TYPE=internal
+      - ENABLE_AUTH=1
+      - ENABLE_GUESTS=1
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_MUC_DOMAIN=muc.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_MODULES=
+      - XMPP_MUC_MODULES=
+      - XMPP_INTERNAL_MUC_MODULES=
+      - JICOFO_COMPONENT_SECRET=ChangeMeJicofoSecret123!
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=ChangeMeJicofoPassword123!
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD=ChangeMeJVBPassword123!
+      - TZ=UTC
+    volumes:
+      - jitsi_prosody_config:/config
+      - jitsi_prosody_plugins:/prosody-plugins-custom
+    networks:
+      - omnioffice_net
+    restart: unless-stopped
+
+  jitsi_jicofo:
+    image: jitsi/jicofo:latest
+    container_name: omnioffice_jitsi_jicofo
+    environment:
+      - AUTH_TYPE=internal
+      - ENABLE_AUTH=1
+      - XMPP_DOMAIN=meet.jitsi
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=jitsi_prosody
+      - JICOFO_COMPONENT_SECRET=ChangeMeJicofoSecret123!
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=ChangeMeJicofoPassword123!
+      - JVB_BREWERY_MUC=jvbbrewery
+      - TZ=UTC
+    volumes:
+      - jitsi_jicofo_config:/config
+    networks:
+      - omnioffice_net
+    depends_on:
+      - jitsi_prosody
+    restart: unless-stopped
+
+  jitsi_jvb:
+    image: jitsi/jvb:latest
+    container_name: omnioffice_jitsi_jvb
+    ports:
+      - "10000:10000/udp"
+      - "4443:4443"
+    environment:
+      - XMPP_AUTH_DOMAIN=auth.meet.jitsi
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.jitsi
+      - XMPP_SERVER=jitsi_prosody
+      - JVB_AUTH_USER=jvb
+      - JVB_AUTH_PASSWORD=ChangeMeJVBPassword123!
+      - JVB_BREWERY_MUC=jvbbrewery
+      - JVB_PORT=10000
+      - JVB_TCP_HARVESTER_DISABLED=true
+      - JVB_TCP_PORT=4443
+      - JVB_STUN_SERVERS=meet-jit-si-turnrelay.jitsi.net:443
+      - PUBLIC_URL=https://meet.yourdomain.com
+      - TZ=UTC
+    volumes:
+      - jitsi_jvb_config:/config
+    networks:
+      - omnioffice_net
+    depends_on:
+      - jitsi_prosody
+    restart: unless-stopped
+
+  # ============================================
+  # 5. REVERSE PROXY - Caddy
+  # ============================================
+  caddy:
+    image: caddy:alpine
+    container_name: omnioffice_caddy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - omnioffice_net
+    depends_on:
+      - nextcloud_web
+      - rocketchat
+      - jitsi_web
+      - phpldapadmin
+    restart: unless-stopped
