@@ -1,0 +1,322 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║               OMNIOFFICE STORAGE CHANGES - QUICK REFERENCE                   ║
+║                   MinIO S3 Storage Integration                               ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+📊 STORAGE REQUIREMENTS
+───────────────────────────────────────────────────────────────────────────────
+Users:              30
+Storage per user:   20GB minimum
+Total Required:     600GB minimum
+Recommended:        1TB SSD (for growth)
+
+Solution:           MinIO (Self-hosted S3-compatible storage)
+Cost:              $0/month (using local disk)
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    AUTOMATIC UPDATES (ALREADY DONE)                          ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+✅ Updated: omnioffice-docker-compose.yml
+   - Added MinIO service container
+   - Added minio_data volume
+   - Added MinIO to Caddy dependencies
+
+✅ Updated: omnioffice-Caddyfile  
+   - Added minio.yourdomain.com (S3 API endpoint)
+   - Added console.yourdomain.com (Web admin interface)
+
+✅ Created: omnioffice-storage-setup-guide.md
+   - Complete MinIO setup instructions
+   - Nextcloud integration steps
+   - Storage management guide
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                   MANUAL CHANGES REQUIRED (YOU DO THIS)                      ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1. ADD DNS RECORDS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Add these TWO new DNS A records:
+
+A    minio.yourdomain.com      →  YOUR_SERVER_IP
+A    console.yourdomain.com    →  YOUR_SERVER_IP
+
+Total DNS records needed (6):
+  ✅ files.yourdomain.com
+  ✅ chat.yourdomain.com
+  ✅ meet.yourdomain.com
+  ✅ ldap.yourdomain.com
+  🆕 minio.yourdomain.com     ← ADD THIS
+  🆕 console.yourdomain.com   ← ADD THIS
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2. UPDATE omnioffice-setup.sh (IF USING AUTOMATED SETUP)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📍 LOCATION 1: Password Generation Section
+──────────────────────────────────────────
+Find this code (around line 52):
+
+    JICOFO_SECRET=$(generate_password)
+    JICOFO_PASSWORD=$(generate_password)
+    JVB_PASSWORD=$(generate_password)
+
+Add AFTER it:
+
+    MINIO_PASSWORD=$(generate_password)
+
+
+📍 LOCATION 2: Credentials File Section  
+──────────────────────────────────────────
+Find this code (around line 64):
+
+    JICOFO_SECRET=$JICOFO_SECRET
+    JICOFO_PASSWORD=$JICOFO_PASSWORD
+    JVB_PASSWORD=$JVB_PASSWORD
+    EOF
+
+Add BEFORE "EOF":
+
+    MINIO_PASSWORD=$MINIO_PASSWORD
+
+
+📍 LOCATION 3: Password Replacement Section
+──────────────────────────────────────────
+Find this code (around line 78):
+
+    sed -i "s/ChangeMeJVBPassword123!/$JVB_PASSWORD/g" docker-compose.yml
+
+Add AFTER it:
+
+    sed -i "s/ChangeMeMinioPassword123!/$MINIO_PASSWORD/g" docker-compose.yml
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3. MANUAL PASSWORD UPDATE (IF NOT USING setup.sh)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+In docker-compose.yml, replace:
+
+    MINIO_ROOT_PASSWORD=ChangeMeMinioPassword123!
+
+With a strong password (20+ characters).
+
+In Caddyfile, replace:
+
+    yourdomain.com → Your actual domain (all 3 new entries)
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                          DEPLOYMENT CHECKLIST                                ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+BEFORE DEPLOYMENT:
+  [ ] DNS records added (minio.yourdomain.com, console.yourdomain.com)
+  [ ] setup.sh updated (3 locations) OR passwords manually changed
+  [ ] Caddyfile domains updated
+  [ ] Downloaded latest omnioffice-docker-compose.yml
+  [ ] Downloaded latest omnioffice-Caddyfile
+  [ ] Read omnioffice-storage-setup-guide.md
+
+DEPLOYMENT:
+  [ ] Run: docker compose pull minio
+  [ ] Run: docker compose up -d
+  [ ] Verify: docker compose ps | grep minio
+  [ ] Access: https://console.yourdomain.com
+
+CONFIGURATION:
+  [ ] Login to MinIO Console (minioadmin / your_password)
+  [ ] Create bucket named "nextcloud"
+  [ ] Create access keys for Nextcloud
+  [ ] Save access keys securely
+  [ ] Configure Nextcloud S3 integration
+  [ ] Test file upload
+  [ ] Set user quotas to 20GB
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                        WHAT MINIO PROVIDES YOU                               ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+✅ Self-hosted S3-compatible object storage
+✅ Unlimited storage (limited only by disk space)
+✅ Web admin console at console.yourdomain.com
+✅ S3 API at minio.yourdomain.com
+✅ Works with Nextcloud out of the box
+✅ Can be migrated to external S3 later (Backblaze B2, Wasabi, AWS)
+✅ Versioning and encryption support
+✅ No monthly storage costs (using local disk)
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                          SERVICE ACCESS URLS                                 ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+After deployment:
+
+📁 Nextcloud:          https://files.yourdomain.com
+💬 Rocket.Chat:        https://chat.yourdomain.com  
+📹 Jitsi Meet:         https://meet.yourdomain.com
+🔐 LDAP Admin:         https://ldap.yourdomain.com
+
+🆕 MinIO S3 API:       https://minio.yourdomain.com
+🆕 MinIO Console:      https://console.yourdomain.com
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                       STORAGE ARCHITECTURE FLOW                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+User uploads file
+      ↓
+Nextcloud receives file
+      ↓
+Nextcloud calls MinIO S3 API (minio.yourdomain.com)
+      ↓
+MinIO stores file in bucket "nextcloud"
+      ↓
+File saved to Docker volume "minio_data"
+      ↓
+Actual storage: /var/lib/docker/volumes/omnioffice_minio_data/_data
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                            QUICK COMMANDS                                    ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+# Check MinIO status
+docker compose ps minio
+
+# View MinIO logs
+docker compose logs -f minio
+
+# Access MinIO Console
+https://console.yourdomain.com
+
+# Check storage usage
+docker exec omnioffice_minio mc du local/nextcloud
+
+# Restart MinIO
+docker compose restart minio
+
+# Check MinIO health
+docker exec omnioffice_minio curl -f http://localhost:9000/minio/health/live
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         STORAGE CAPACITY PLANNING                            ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+Current Setup (30 users × 20GB):
+─────────────────────────────────
+Total Required:      600GB
+Recommended Disk:    1TB SSD
+Growth Buffer:       ~400GB
+Monthly Cost:        $0 (local storage)
+
+Future Scaling:
+─────────────────────────────────
+50 users (1TB):      Add disk or external S3
+100 users (2TB):     Distributed MinIO or S3 backend
+200+ users:          Multi-node MinIO cluster
+
+External Storage Options (Optional):
+─────────────────────────────────
+Backblaze B2:        $3/month for 600GB
+Wasabi:             $5.99/month for 1TB
+AWS S3:             $13.80/month for 600GB
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                         COST IMPACT SUMMARY                                  ║
+╚══════════════════════════════════════════════════════════════════════════════╗
+
+BEFORE (without MinIO):
+  Google Workspace (30 users):     $360/month = $12,960 (3 years)
+  Omnioffice (dedicated server):   $57/month = $2,052 (3 years)
+  Savings:                          $10,908
+
+AFTER (with MinIO):
+  Google Workspace (30 users):     $360/month = $12,960 (3 years)
+  Omnioffice + MinIO (local disk): $57/month = $2,052 (3 years)
+  Savings:                          $10,908 (SAME!)
+
+MinIO adds NO ADDITIONAL COST when using local storage! ✅
+
+If using external S3 backend:
+  Add $3-6/month = $108-216 (3 years)
+  Total Savings: Still $10,692-10,800! 💰
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                            TROUBLESHOOTING                                   ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+Issue: MinIO container won't start
+Fix: docker compose logs minio
+     Check: Disk space, permissions, port conflicts
+
+Issue: Can't access console.yourdomain.com
+Fix: Check DNS propagation: nslookup console.yourdomain.com
+     Check Caddy logs: docker compose logs caddy
+
+Issue: Nextcloud shows red X when configuring S3
+Fix: 1. Enable "Path Style" in Nextcloud S3 settings
+     2. Set SSL to "No" (internal network)
+     3. Verify bucket name is exactly "nextcloud"
+     4. Double-check access key and secret key
+
+Issue: Files not saving to MinIO
+Fix: Check Nextcloud external storage configuration
+     Verify MinIO is accessible: docker exec omnioffice_nextcloud_app ping minio
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                          FILES TO DOWNLOAD/UPDATE                            ║
+╚══════════════════════════════════════════════════════════════════════════════╗
+
+MUST DOWNLOAD (Updated):
+  📄 omnioffice-docker-compose.yml    [MinIO service added]
+  📄 omnioffice-Caddyfile             [MinIO routes added]
+  
+MUST UPDATE (Manual edits):
+  📄 omnioffice-setup.sh              [3 changes needed - see above]
+
+NEW FILES (Documentation):
+  📄 omnioffice-storage-setup-guide.md    [Complete MinIO guide]
+  📄 omnioffice-STORAGE-CHANGES.txt       [This file]
+
+NO CHANGES NEEDED:
+  📄 omnioffice-nextcloud.conf
+  📄 omnioffice-deployment-guide.md
+  📄 omnioffice-cost-scaling-guide.md
+  📄 omnioffice-README.md
+  📄 omnioffice-STRUCTURE.txt
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              NEXT STEPS                                      ║
+╚══════════════════════════════════════════════════════════════════════════════╗
+
+1. ✅ Download updated artifacts (docker-compose.yml, Caddyfile)
+2. ✅ Update setup.sh (3 locations) OR manually set MinIO password
+3. ✅ Add 2 new DNS records (minio, console)
+4. ✅ Deploy: docker compose up -d
+5. ✅ Access MinIO Console: https://console.yourdomain.com
+6. ✅ Create "nextcloud" bucket
+7. ✅ Generate access keys
+8. ✅ Configure Nextcloud to use MinIO S3
+9. ✅ Test file upload
+10. ✅ Set user quotas to 20GB
+
+For detailed instructions, see: omnioffice-storage-setup-guide.md
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              SUMMARY                                         ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+✅ MinIO added to provide S3-compatible storage
+✅ 20GB+ per user (600GB+ total, scalable)
+✅ Zero additional monthly cost (using local storage)
+✅ Can migrate to external S3 anytime (Backblaze B2, Wasabi, AWS)
+✅ Enterprise-grade object storage
+✅ Easy to manage via web console
+✅ Automatic with setup.sh (after updating it)
+
+Your Omnioffice platform now has unlimited, scalable storage! 🚀
+
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                          END OF CHANGES SUMMARY                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝

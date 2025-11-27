@@ -76,6 +76,7 @@ REDIS_PASSWORD=$(generate_password)
 JICOFO_SECRET=$(generate_password)
 JICOFO_PASSWORD=$(generate_password)
 JVB_PASSWORD=$(generate_password)
+MINIO_PASSWORD=$(generate_password)
 
 # Save passwords to file
 CREDS_FILE="$HOME/.omnioffice_credentials"
@@ -95,6 +96,7 @@ REDIS_PASSWORD=$REDIS_PASSWORD
 JICOFO_SECRET=$JICOFO_SECRET
 JICOFO_PASSWORD=$JICOFO_PASSWORD
 JVB_PASSWORD=$JVB_PASSWORD
+MINIO_PASSWORD=$MINIO_PASSWORD
 EOF
 
 chmod 600 "$CREDS_FILE"
@@ -120,6 +122,7 @@ sed -i "s/ChangeMeRedisPassword123!/$REDIS_PASSWORD/g" docker-compose.yml
 sed -i "s/ChangeMeJicofoSecret123!/$JICOFO_SECRET/g" docker-compose.yml
 sed -i "s/ChangeMeJicofoPassword123!/$JICOFO_PASSWORD/g" docker-compose.yml
 sed -i "s/ChangeMeJVBPassword123!/$JVB_PASSWORD/g" docker-compose.yml
+sed -i "s/ChangeMeMinioPassword123!/$MINIO_PASSWORD/g" docker-compose.yml
 
 # Replace domain names
 sed -i "s/yourdomain.com/$BASE_DOMAIN/g" docker-compose.yml

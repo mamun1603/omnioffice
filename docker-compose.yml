@@ -15,6 +15,9 @@ volumes:
   nextcloud_redis_data:
   nextcloud_config:
   
+  # MinIO S3 Storage
+  minio_data:
+  
   # Rocket.Chat
   rocketchat_uploads:
   rocketchat_db_data:
