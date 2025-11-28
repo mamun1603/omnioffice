@@ -29,6 +29,7 @@ A complete, production-ready self-hosted office platform for 30 users, replacing
 | 💬 **Rocket.Chat** | Google Chat | Team messaging and communication |
 | 📹 **Jitsi Meet** | Google Meet | Video conferencing (up to 75 participants) |
 | 🔐 **OpenLDAP** | Google Identity | Centralized user authentication (SSO) |
+| 💾 **MinIO** | AWS S3 | S3-compatible object storage backend |
 
 ### Platform Features
 
@@ -160,10 +161,12 @@ omnioffice/
 
 Required DNS A records:
 ```
-files.yourdomain.com  →  YOUR_SERVER_IP
-chat.yourdomain.com   →  YOUR_SERVER_IP
-meet.yourdomain.com   →  YOUR_SERVER_IP
-ldap.yourdomain.com   →  YOUR_SERVER_IP
+files.yourdomain.com    →  YOUR_SERVER_IP
+chat.yourdomain.com     →  YOUR_SERVER_IP
+meet.yourdomain.com     →  YOUR_SERVER_IP
+ldap.yourdomain.com     →  YOUR_SERVER_IP
+minio.yourdomain.com    →  YOUR_SERVER_IP
+console.yourdomain.com  →  YOUR_SERVER_IP
 ```
 
 ### Ports
@@ -206,6 +209,8 @@ After successful deployment:
 💬 Chat:       https://chat.yourdomain.com
 📹 Video:      https://meet.yourdomain.com
 🔐 LDAP Admin: https://ldap.yourdomain.com
+💾 MinIO API:  https://minio.yourdomain.com
+🖥️  MinIO Console: https://console.yourdomain.com
 ```
 
 ### Initial Configuration Steps
